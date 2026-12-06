@@ -1,4 +1,9 @@
-"""Implementer unit tests; independent integration tests belong to Feature 9 TEST."""
+"""Unit tests for the Feature 9 IMP implementation.
+
+Module owner: LEKEANYI KERRING ATABONG (ICTU20241839), @lekeanyiKerring.
+These tests exercise scan_policy with temporary files and synthetic reports.
+Independent scanner integration and end-to-end tests belong to Feature 9 TEST.
+"""
 
 import json
 import subprocess

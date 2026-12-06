@@ -36,6 +36,25 @@ No service endpoint, database, palette, deployment service or package manager is
 introduced. The workflow uses YAML and Bash; the report policy uses Python 3.11.
 CodeQL supports both Python and JavaScript/TypeScript source when present.
 
+## Unit-test ownership and handoff
+
+LEKEANYI KERRING ATABONG (ICTU20241839, @lekeanyiKerring) is the Feature 9 IMP
+module owner. The implementation and its unit tests remain in this submission,
+as specified by the catalogue's IMP role. AI assistance is disclosed below.
+
+| Scope | Owner | Verification boundary |
+|-------|-------|-----------------------|
+| Workflow and `scan_policy.py` | Feature 9 IMP | Scanner execution, report handling and target validation |
+| `scripts/security/test_scan_policy.py` | Feature 9 IMP | Unit tests using temporary files, synthetic reports and CLI error cases |
+| Independent scanner integration and end-to-end suite | Feature 9 TEST | Actual scanner detections, workflow integration, application targets and cleanup |
+
+The TEST role can use the public CLI commands `languages`, `target`, `sarif` and
+`zap` as integration boundaries. Its suite should verify observable outcomes
+independently, without moving or duplicating the implementer's unit tests. Changes
+to those commands or report handling should be coordinated through the Feature 9
+PR discussion. Coordination with a TEST owner remains pending until one is
+identified; this contribution claims IMP only.
+
 ## Execution and decisions
 
 1. Pull requests run policy unit tests and Bandit, then CodeQL for languages
