@@ -59,12 +59,16 @@ identified; this contribution claims IMP only.
 
 1. Pull requests run policy unit tests and Bandit, then CodeQL for languages
    discovered under `services/`, `frontend/`, `simulator/` and `scripts/`.
-   Generated dependency/build directories are excluded from discovery.
+   TypeScript discovery includes `.ts`, `.tsx`, `.mts` and `.cts` files.
+   Generated dependency/build directories are excluded within the repository;
+   a parent directory's name does not suppress the repository's source files.
 2. Bandit scans first-party Python source. Every finding blocks the job; there
    are no blanket severity exemptions or pre-approved suppressions.
 3. CodeQL runs `security-extended`, produces SARIF and blocks any returned
    finding. Missing reports, malformed reports and failed analysis invocations
-   also block. A suppressed result still blocks this conservative initial gate.
+   also block. Error-level execution or configuration notifications block even
+   when an invocation reports success. Informational diagnostics are permitted.
+   A suppressed result still blocks this conservative initial gate.
 4. SARIF is retained as a downloadable artifact instead of uploaded to GitHub
    code scanning. This avoids requiring a writable security-events token for
    pull requests from forks. Repository-wide branch protection remains a

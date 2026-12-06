@@ -8,7 +8,16 @@ from urllib.parse import urlsplit
 ROOTS = ("services", "frontend", "simulator", "scripts")
 SUFFIXES = {
     "python": {".py"},
-    "javascript-typescript": {".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx"},
+    "javascript-typescript": {
+        ".js",
+        ".jsx",
+        ".mjs",
+        ".cjs",
+        ".ts",
+        ".tsx",
+        ".mts",
+        ".cts",
+    },
 }
 IGNORED = {"node_modules", ".venv", "venv", "dist", "build", "__pycache__"}
 
@@ -18,7 +27,9 @@ def languages(root: Path) -> list[str]:
     present = set()
     for directory in ROOTS:
         for source in (root / directory).rglob("*"):
-            if not source.is_file() or IGNORED.intersection(source.parts):
+            if not source.is_file() or IGNORED.intersection(
+                source.relative_to(root).parts
+            ):
                 continue
             for language, suffixes in SUFFIXES.items():
                 if source.suffix in suffixes:
@@ -54,13 +65,37 @@ def sarif_gate(directory: Path) -> int:
     count = 0
     for report in reports:
         document = json.loads(report.read_text(encoding="utf-8"))
+        if not isinstance(document, dict):
+            raise ValueError(f"Invalid SARIF document: {report.name}")
         runs = document.get("runs")
         if document.get("version") != "2.1.0" or not isinstance(runs, list) or not runs:
             raise ValueError(f"Invalid SARIF report: {report.name}")
         for run in runs:
+            if not isinstance(run, dict):
+                raise ValueError(f"Invalid SARIF run: {report.name}")
             invocations = run.get("invocations", [])
-            if any(item.get("executionSuccessful") is False for item in invocations):
-                raise ValueError(f"Analysis failed: {report.name}")
+            if not isinstance(invocations, list):
+                raise ValueError(f"Invalid analysis invocations: {report.name}")
+            for invocation in invocations:
+                if not isinstance(invocation, dict) or not isinstance(
+                    invocation.get("executionSuccessful"), bool
+                ):
+                    raise ValueError(f"Invalid analysis status: {report.name}")
+                if not invocation["executionSuccessful"]:
+                    raise ValueError(f"Analysis failed: {report.name}")
+                for key in (
+                    "toolExecutionNotifications",
+                    "toolConfigurationNotifications",
+                ):
+                    notifications = invocation.get(key, [])
+                    if not isinstance(notifications, list) or any(
+                        not isinstance(item, dict) for item in notifications
+                    ):
+                        raise ValueError(
+                            f"Invalid analysis notifications: {report.name}"
+                        )
+                    if any(item.get("level") == "error" for item in notifications):
+                        raise ValueError(f"Analysis reported errors: {report.name}")
             results = run.get("results")
             if not isinstance(results, list):
                 raise ValueError(f"Missing analysis results: {report.name}")

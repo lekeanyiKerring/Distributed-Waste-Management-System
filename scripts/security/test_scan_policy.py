@@ -45,6 +45,19 @@ class ScanPolicyTests(unittest.TestCase):
         self.write("services/.venv/a.py", "dependency")
         self.assertEqual(languages(self.root), [])
 
+    def test_typescript_module_extensions_are_discovered(self):
+        for suffix in (".mts", ".cts"):
+            directory = self.root / suffix[1:]
+            source = directory / "frontend" / ("main" + suffix)
+            source.parent.mkdir(parents=True)
+            source.write_text("export const value = 1;", encoding="utf-8")
+            with self.subTest(suffix=suffix):
+                self.assertEqual(languages(directory), ["javascript-typescript"])
+
+    def test_repository_parent_name_does_not_hide_source(self):
+        self.write("build/services/a.py", "source")
+        self.assertEqual(languages(self.root / "build"), ["python"])
+
     def test_accept_loopback_origins(self):
         for target in ("http://127.0.0.1:8080", "http://localhost:3000/"):
             with self.subTest(target=target):
@@ -95,6 +108,62 @@ class ScanPolicyTests(unittest.TestCase):
         self.sarif([], invocations=[{"executionSuccessful": False}])
         with self.assertRaises(ValueError):
             sarif_gate(self.root)
+
+    def test_sarif_error_notifications_block_successful_execution(self):
+        for key in ("toolExecutionNotifications", "toolConfigurationNotifications"):
+            self.sarif(
+                [],
+                invocations=[
+                    {
+                        "executionSuccessful": True,
+                        key: [
+                            {
+                                "level": "error",
+                                "message": {"text": "Analysis incomplete"},
+                            }
+                        ],
+                    }
+                ],
+            )
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                sarif_gate(self.root)
+
+    def test_sarif_informational_notifications_pass(self):
+        self.sarif(
+            [],
+            invocations=[
+                {
+                    "executionSuccessful": True,
+                    "toolExecutionNotifications": [
+                        {"level": "note"},
+                        {"level": "none"},
+                    ],
+                }
+            ],
+        )
+        self.assertEqual(sarif_gate(self.root), 0)
+
+    def test_sarif_invalid_invocation_structure_blocks(self):
+        for invocations in (
+            {},
+            [None],
+            [{"executionSuccessful": "true"}],
+            [{"executionSuccessful": True, "toolExecutionNotifications": {}}],
+        ):
+            self.sarif([], invocations=invocations)
+            with self.subTest(invocations=invocations), self.assertRaises(ValueError):
+                sarif_gate(self.root)
+
+    def test_findings_in_any_sarif_report_block(self):
+        self.sarif([])
+        self.write(
+            "second.sarif",
+            {
+                "version": "2.1.0",
+                "runs": [{"results": [{"ruleId": "example"}]}],
+            },
+        )
+        self.assertEqual(sarif_gate(self.root), 1)
 
     def test_zap_clean_report_passes(self):
         report = self.write("zap.json", {"site": [{"alerts": []}]})
